@@ -1,0 +1,259 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Pair sorter</title>
+<meta name="claude:search" content="A chute-side tool for sorting cows and calves in a pen. Type cow tag numbers and calf tag numbers into one big input; any cow and calf with the same number become a pair and turn green in the Pairs column, while unmatched cows and calves stay white. Duplicate tag entries are flagged in red. Finished groups can be sent to a named pen or area and kept in a list, then saved as a PDF or Excel file to send. Works like a quick tally sheet for pairing out cattle.">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#141412">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="Pair sorter">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;700;900&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f2f0ea,#141412);--ink:light-dark(#141412,#f2f0ea);--card:light-dark(#fff,#24231f);--line:light-dark(#d6d2c6,#3a3833);--mute:light-dark(#6b675d,#a39e92);--green:#1f9d4c;--greenbg:light-dark(#d9f5e2,#123d22);--red:#d62d20;--redbg:light-dark(#fde2df,#4a1612)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 Archivo,system-ui,sans-serif;overflow-x:clip}
+main{max-width:900px;margin:0 auto;padding:calc(12px + env(safe-area-inset-top)) calc(12px + env(safe-area-inset-right)) calc(40px + env(safe-area-inset-bottom)) calc(12px + env(safe-area-inset-left))}
+header{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px}
+h1{font-size:22px;font-weight:900;margin:0;line-height:1.05}
+button{font:inherit;font-weight:700;border:0;border-radius:10px;min-height:44px;padding:0 14px;cursor:pointer;color:var(--ink);background:var(--card);border:2px solid var(--line)}
+button:focus-visible,input:focus-visible{outline:3px solid var(--green);outline-offset:2px}
+.top{display:flex;gap:6px}
+#clear.arm{background:var(--red);color:#fff;border-color:var(--red)}
+.mode{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:8px}
+.mode button{min-height:56px;font-size:20px}
+.mode button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+form{display:flex;gap:6px}
+#tag{flex:1;font:900 40px/1 Archivo,system-ui,sans-serif;padding:10px 14px;border-radius:12px;border:3px solid var(--ink);background:var(--card);color:var(--ink);width:100%;text-align:center;letter-spacing:.02em}
+#add{min-height:auto;font-size:20px;padding:0 20px;background:var(--ink);color:var(--bg);border-color:var(--ink)}
+#kb{min-height:auto;font-size:14px;padding:0 10px}
+#msg{min-height:52px;margin:8px 0 12px;border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:20px;font-weight:900;text-align:center;padding:8px}
+#msg.ok{background:var(--card);color:var(--mute)}
+#msg.pair{background:var(--green);color:#fff}
+#msg.dup{background:var(--red);color:#fff}
+.cols{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.col h2{font-size:15px;margin:0 0 6px;display:flex;justify-content:space-between;gap:4px;align-items:baseline}
+.col h2 b{font-size:26px;font-weight:900}
+.pairs h2{color:var(--green)}
+ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:5px}
+li{min-height:46px;display:flex;align-items:center;justify-content:space-between;gap:4px;padding:0 4px 0 10px;border-radius:10px;background:var(--card);border:2px solid var(--line);font-size:22px;font-weight:900;overflow-wrap:anywhere}
+.pairs li{background:var(--greenbg);border-color:var(--green);color:var(--ink)}
+li small{font-size:11px;font-weight:500;color:var(--mute);display:block;line-height:1}
+li button{min-height:38px;min-width:38px;padding:0;font-size:18px;border:0;background:transparent;color:var(--mute)}
+li.flash{animation:fl .9s 2}
+@keyframes fl{50%{background:var(--red);border-color:var(--red);color:#fff}}
+.empty{color:var(--mute);font-size:14px;padding:6px 2px}
+.done{margin-top:16px;padding:12px;border-radius:12px;background:var(--card);border:2px solid var(--line)}
+.done h2,.groups h2{font-size:17px;margin:0 0 8px}
+.done form input{flex:1;font:700 20px Archivo,system-ui,sans-serif;padding:8px 12px;border-radius:10px;border:2px solid var(--ink);background:var(--bg);color:var(--ink);min-height:48px}
+.done form button{background:var(--green);color:#fff;border-color:var(--green)}
+.groups{margin-top:16px}
+.groups details{background:var(--card);border:2px solid var(--line);border-radius:12px;margin-bottom:6px;padding:10px 12px}
+.groups summary{font-weight:900;font-size:18px;cursor:pointer;display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.groups summary span{font-weight:500;color:var(--mute);font-size:14px}
+.groups p{margin:6px 0;font-size:15px;overflow-wrap:anywhere}
+.groups .g{color:var(--green);font-weight:700}
+.gbtn{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.allx{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}.allx[hidden]{display:none}#xmsg{font-size:14px;color:var(--mute);min-height:1em;margin-bottom:6px}
+.gbtn button{min-height:40px;font-size:14px}
+.note{color:var(--mute);font-size:13px;margin-top:20px}
+@media(max-width:480px){#tag{font-size:34px}.col h2{font-size:13px}li{font-size:19px;padding-left:7px}.col h2 b{font-size:22px}}
+@media(prefers-reduced-motion:reduce){li.flash{animation:none;background:var(--red);color:#fff}}
+</style>
+</head>
+<body>
+<main>
+<header>
+<h1>Pair sorter</h1>
+<div class="top"><button id="undo" type="button">Undo</button><button id="clear" type="button">Clear pen</button></div>
+</header>
+<div class="mode" role="group" aria-label="Entering">
+<button id="mCow" type="button" aria-pressed="true">Cows <span id="nCow">0</span></button>
+<button id="mCalf" type="button" aria-pressed="false">Calves <span id="nCalf">0</span></button>
+</div>
+<form id="f" autocomplete="off">
+<input id="tag" inputmode="numeric" enterkeyhint="done" autocomplete="off" autocorrect="off" autocapitalize="characters" spellcheck="false" placeholder="Cow #" aria-label="Tag number">
+<button id="kb" type="button" title="Switch keyboard">ABC</button>
+<button id="add" type="submit">Add</button>
+</form>
+<div id="msg" class="ok">Type a cow number, press Enter</div>
+<div class="cols">
+<section class="col pairs"><h2>Pairs <b id="cP">0</b></h2><ul id="lP"></ul></section>
+<section class="col"><h2>Cows, no calf <b id="cC">0</b></h2><ul id="lC"></ul></section>
+<section class="col"><h2>Calves, no cow <b id="cK">0</b></h2><ul id="lK"></ul></section>
+</div>
+<section class="done">
+<h2>Finished sorting? Send this group to a pen</h2>
+<form id="pf" autocomplete="off"><input id="pen" placeholder="Pen or area, e.g. North 3" aria-label="Pen or area"><button type="submit">Send</button></form>
+<div id="pmsg" class="empty"></div>
+</section>
+<section class="groups"><h2>Groups sent to pens <span id="gN"></span></h2><div class="allx" id="allx" hidden><button type="button" id="aPdf">All groups as PDF</button><button type="button" id="aXls">All groups as Excel</button></div><div id="xmsg"></div><div id="gl"></div></section>
+<p class="note">A pair is a cow and calf with exactly the same tag number. Tap × to remove a number. Everything is saved on this phone, so a refresh keeps the pen and the groups.</p>
+</main>
+<script>
+{
+const KEY='pairSorter.v1';
+let S={cows:[],calves:[],mode:'cow',groups:[]},hist=[];
+try{const s=JSON.parse(localStorage.getItem(KEY));if(s&&Array.isArray(s.cows))S=Object.assign(S,s);if(!Array.isArray(S.groups))S.groups=[]}catch(e){}
+const $=id=>document.getElementById(id);
+const tag=$('tag'),msg=$('msg');
+const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+const snap=()=>{hist.push(JSON.stringify({cows:S.cows,calves:S.calves,groups:S.groups}));if(hist.length>200)hist.shift()};
+const norm=v=>v.trim().toUpperCase().replace(/\s+/g,'');
+const say=(t,c)=>{msg.textContent=t;msg.className=c};
+const buzz=p=>{try{navigator.vibrate&&navigator.vibrate(p)}catch(e){}};
+
+function render(){
+  const cs=new Set(S.cows),ks=new Set(S.calves);
+  const pairs=S.calves.filter(n=>cs.has(n));
+  const cowsOnly=S.cows.filter(n=>!ks.has(n)).slice().reverse();
+  const calvesOnly=S.calves.filter(n=>!cs.has(n)).slice().reverse();
+  const row=(n,kind)=>`<li data-n="${esc(n)}" data-k="${kind}"><span>${esc(n)}</span><button type="button" aria-label="Remove ${esc(n)}" data-rm="${kind}">×</button></li>`;
+  const prow=n=>`<li data-n="${esc(n)}" data-k="pair"><span>${esc(n)}</span><button type="button" aria-label="Remove calf ${esc(n)} from pair" data-rm="calf">×</button></li>`;
+  $('lP').innerHTML=pairs.slice().reverse().map(prow).join('')||'<li class="empty" style="border:0;background:none">None yet</li>';
+  $('lC').innerHTML=cowsOnly.map(n=>row(n,'cow')).join('')||'<li class="empty" style="border:0;background:none">—</li>';
+  $('lK').innerHTML=calvesOnly.map(n=>row(n,'calf')).join('')||'<li class="empty" style="border:0;background:none">—</li>';
+  $('cP').textContent=pairs.length;$('cC').textContent=cowsOnly.length;$('cK').textContent=calvesOnly.length;
+  $('nCow').textContent=S.cows.length;$('nCalf').textContent=S.calves.length;
+  $('mCow').setAttribute('aria-pressed',S.mode==='cow');$('mCalf').setAttribute('aria-pressed',S.mode==='calf');
+  tag.placeholder=S.mode==='cow'?'Cow #':'Calf #';
+  renderGroups();
+}
+
+const split=(cows,calves)=>{const cs=new Set(cows),ks=new Set(calves);return{pairs:calves.filter(n=>cs.has(n)),cowsOnly:cows.filter(n=>!ks.has(n)),calvesOnly:calves.filter(n=>!cs.has(n))}};
+const gText=g=>`${g.pen} (${g.when}): ${g.pairs.length} pairs\nPairs: ${g.pairs.join(', ')||'none'}`+(g.cowsOnly.length?`\nDry/no calf cows: ${g.cowsOnly.join(', ')}`:'')+(g.calvesOnly.length?`\nCalves with no cow: ${g.calvesOnly.join(', ')}`:'');
+function renderGroups(){
+  $('gN').textContent=S.groups.length?`(${S.groups.length})`:'';
+  $('allx').hidden=S.groups.length<2;
+  $('gl').innerHTML=S.groups.length?S.groups.map((g,i)=>`<details><summary>${esc(g.pen)} <span>${g.pairs.length} pairs · ${esc(g.when)}</span></summary>
+<p class="g">Pairs: ${esc(g.pairs.join(', ')||'none')}</p>${g.cowsOnly.length?`<p>Cows, no calf: ${esc(g.cowsOnly.join(', '))}</p>`:''}${g.calvesOnly.length?`<p>Calves, no cow: ${esc(g.calvesOnly.join(', '))}</p>`:''}
+<div class="gbtn"><button type="button" data-pdf="${i}">PDF</button><button type="button" data-xls="${i}">Excel</button><button type="button" data-copy="${i}">Copy</button><button type="button" data-reopen="${i}">Reopen</button><button type="button" data-del="${i}">Delete</button></div></details>`).join(''):'<div class="empty">None yet. Sorted groups show up here with their pen.</div>';
+}
+$('pf').addEventListener('submit',e=>{
+  e.preventDefault();
+  const pen=$('pen').value.trim();
+  if(!S.cows.length&&!S.calves.length){$('pmsg').textContent='The pen is empty. Enter some numbers first.';return}
+  if(!pen){$('pmsg').textContent='Type a pen or area name first.';$('pen').focus();return}
+  const d=new Date(),when=d.toLocaleDateString([], {month:'short',day:'numeric'})+' '+d.toLocaleTimeString([], {hour:'numeric',minute:'2-digit'});
+  snap();
+  const g=Object.assign({pen,when,cows:S.cows.slice(),calves:S.calves.slice()},split(S.cows,S.calves));
+  S.groups.unshift(g);S.cows=[];S.calves=[];S.mode='cow';save();render();
+  $('pen').value='';$('pmsg').textContent='';
+  say(`${g.pairs.length} pairs sent to ${pen}. Pen cleared for the next group.`,'pair');tag.focus();
+});
+
+const XMSG=t=>{$('xmsg').textContent=t};
+let dl=null;
+(async()=>{try{dl=window.claude?.use?await window.claude.use('downloads'):null}catch(e){dl=null}})();
+const libs={};
+const need=(name,src)=>libs[name]||(libs[name]=new Promise((ok,no)=>{const sc=document.createElement('script');sc.src=src;sc.onload=ok;sc.onerror=()=>{delete libs[name];no(new Error('load'))};document.head.appendChild(sc)}));
+const fname=(gs,ext)=>{const base=gs.length===1?gs[0].pen:'All groups';return ('Pairs - '+base+' - '+new Date().toLocaleDateString([], {year:'numeric',month:'short',day:'numeric'})).replace(/[\\/:*?"<>|]+/g,'-')+'.'+ext};
+const pl=(n,a,b)=>n+' '+(n===1?a:(b||a+'s'));
+const STAT=[['pairs','Pair'],['cowsOnly','Cow, no calf'],['calvesOnly','Calf, no cow']];
+async function saveFile(name,data){
+  if(!dl){
+    const blob=new Blob([data],{type:name.endsWith('.pdf')?'application/pdf':'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
+    try{const f=new File([blob],name,{type:blob.type});
+      if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f],title:name});XMSG('Sent '+name);return}}
+    catch(e){if(e&&e.name==='AbortError'){XMSG('Cancelled.');return}}
+    try{const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),5000);XMSG('Saved '+name)}
+    catch(e){XMSG('Couldn\'t save the file here. Use Copy instead.')}
+    return}
+  try{await dl.save({filename:name,data});XMSG('Saved '+name)}
+  catch(e){XMSG(e&&e.code==='declined'?'Save cancelled.':e&&e.code==='host_unavailable'?'This app can\'t save files. Open the page in a browser to save it.':'Couldn\'t save the file ('+(e&&e.code||'error')+').')}
+}
+async function toXls(gs){
+  XMSG('Making Excel file…');
+  try{await need('x','https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js')}catch(e){XMSG('Couldn\'t load the Excel maker. Check your signal and try again.');return}
+  const X=window.XLSX,wb=X.utils.book_new();
+  const sum=[['Pen / area','Sorted','Pairs','Cows, no calf','Calves, no cow']].concat(gs.map(g=>[g.pen,g.when,g.pairs.length,g.cowsOnly.length,g.calvesOnly.length]));
+  const s1=X.utils.aoa_to_sheet(sum);s1['!cols']=[{wch:18},{wch:16},{wch:8},{wch:14},{wch:14}];X.utils.book_append_sheet(wb,s1,'Summary');
+  const rows=[['Pen / area','Sorted','Tag','Status']];
+  gs.forEach(g=>STAT.forEach(([k,l])=>g[k].forEach(n=>rows.push([g.pen,g.when,n,l]))));
+  const s2=X.utils.aoa_to_sheet(rows);s2['!cols']=[{wch:18},{wch:16},{wch:10},{wch:14}];X.utils.book_append_sheet(wb,s2,'Tags');
+  await saveFile(fname(gs,'xlsx'),new Uint8Array(X.write(wb,{type:'array',bookType:'xlsx'})));
+}
+async function toPdf(gs){
+  XMSG('Making PDF…');
+  try{await need('p','https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js')}catch(e){XMSG('Couldn\'t load the PDF maker. Check your signal and try again.');return}
+  const doc=new window.jspdf.jsPDF({unit:'pt',format:'letter'}),W=doc.internal.pageSize.getWidth(),H=doc.internal.pageSize.getHeight(),M=48;let y=M;
+  const room=h=>{if(y+h>H-M){doc.addPage();y=M}};
+  doc.setFont('helvetica','bold');doc.setFontSize(22);doc.text('Cow-calf pair sort',M,y+8);y+=30;
+  doc.setFont('helvetica','normal');doc.setFontSize(11);doc.setTextColor(90);doc.text('Made '+new Date().toLocaleString([], {dateStyle:'medium',timeStyle:'short'})+'  ·  '+gs.length+(gs.length===1?' group':' groups'),M,y);y+=26;doc.setTextColor(0);
+  gs.forEach(g=>{
+    room(70);doc.setDrawColor(200);doc.line(M,y,W-M,y);y+=22;
+    doc.setFont('helvetica','bold');doc.setFontSize(16);doc.text(g.pen,M,y);
+    doc.setFont('helvetica','normal');doc.setFontSize(11);doc.setTextColor(90);doc.text(g.when,W-M,y,{align:'right'});doc.setTextColor(0);y+=18;
+    doc.setFontSize(12);doc.text(`${pl(g.pairs.length,'pair')}   ·   ${pl(g.cowsOnly.length,'cow')} with no calf   ·   ${pl(g.calvesOnly.length,'calf','calves')} with no cow`,M,y);y+=20;
+    STAT.forEach(([k,l],i)=>{
+      const lbl=i===0?'Pairs':i===1?'Cows, no calf':'Calves, no cow';
+      const lines=doc.splitTextToSize(g[k].length?g[k].join(',  '):'None',W-2*M-110);
+      room(16*lines.length+6);
+      doc.setFont('helvetica','bold');if(i===0)doc.setTextColor(31,157,76);doc.text(lbl,M,y);doc.setTextColor(0);
+      doc.setFont('helvetica','normal');doc.text(lines,M+110,y);y+=16*lines.length+6;
+    });
+    y+=8;
+  });
+  await saveFile(fname(gs,'pdf'),doc.output('arraybuffer'));
+}
+$('aPdf').onclick=()=>toPdf(S.groups);
+$('aXls').onclick=()=>toXls(S.groups);
+$('gl').addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b)return;
+  if(b.dataset.pdf){toPdf([S.groups[+b.dataset.pdf]]);return}
+  if(b.dataset.xls){toXls([S.groups[+b.dataset.xls]]);return}
+  if(b.dataset.copy){const g=S.groups[+b.dataset.copy];navigator.clipboard.writeText(gText(g)).then(()=>{b.textContent='Copied'},()=>{b.textContent='Copy blocked'});setTimeout(()=>b.textContent='Copy',1500);return}
+  if(b.dataset.del){const i=+b.dataset.del;if(b.textContent!=='Tap again'){b.textContent='Tap again';setTimeout(()=>{b.textContent='Delete'},3000);return}snap();S.groups.splice(i,1);save();render();say('Group deleted (Undo to restore)','ok');return}
+  if(b.dataset.reopen){const i=+b.dataset.reopen;if(S.cows.length||S.calves.length){say('Send or clear the current pen before reopening a group','dup');return}snap();const g=S.groups.splice(i,1)[0];S.cows=g.cows||g.pairs.concat(g.cowsOnly);S.calves=g.calves||g.pairs.concat(g.calvesOnly);save();render();say(`Reopened ${g.pen}`,'ok');window.scrollTo(0,0);tag.focus()}
+});
+function flash(n,kind){
+  for(const li of document.querySelectorAll('li[data-n]')){
+    if(li.dataset.n===n&&(li.dataset.k===kind||li.dataset.k==='pair')){li.classList.remove('flash');void li.offsetWidth;li.classList.add('flash');li.scrollIntoView({block:'nearest'})}
+  }
+}
+function add(){
+  const n=norm(tag.value);tag.value='';tag.focus();
+  if(!n)return;
+  const kind=S.mode,list=kind==='cow'?S.cows:S.calves,other=kind==='cow'?S.calves:S.cows;
+  const label=kind==='cow'?'Cow':'Calf';
+  if(list.includes(n)){say(`DUPLICATE: ${label} ${n} already entered`,'dup');buzz([80,60,80,60,80]);flash(n,kind);return}
+  snap();list.push(n);save();render();
+  if(other.includes(n)){say(`PAIR ${n}`,'pair');buzz(150)}
+  else{say(`${label} ${n} added`,'ok');buzz(30)}
+}
+function setMode(m){S.mode=m;save();render();say(m==='cow'?'Entering cows':'Entering calves','ok');tag.focus()}
+$('f').addEventListener('submit',e=>{e.preventDefault();add()});
+$('mCow').onclick=()=>setMode('cow');
+$('mCalf').onclick=()=>setMode('calf');
+$('kb').onclick=()=>{const num=tag.inputMode==='numeric';tag.inputMode=num?'text':'numeric';$('kb').textContent=num?'123':'ABC';tag.blur();setTimeout(()=>tag.focus(),50)};
+document.querySelector('.cols').addEventListener('click',e=>{
+  const b=e.target.closest('button[data-rm]');if(!b)return;
+  const n=b.closest('li').dataset.n,kind=b.dataset.rm,list=kind==='cow'?S.cows:S.calves;
+  snap();list.splice(list.indexOf(n),1);save();render();
+  say(`Removed ${kind==='cow'?'cow':'calf'} ${n} (Undo to restore)`,'ok');
+});
+$('undo').onclick=()=>{
+  const h=hist.pop();if(!h){say('Nothing to undo','ok');return}
+  Object.assign(S,JSON.parse(h));save();render();say('Undone','ok');tag.focus();
+};
+let armT;
+$('clear').onclick=()=>{
+  const c=$('clear');
+  if(!c.classList.contains('arm')){c.classList.add('arm');c.textContent='Tap again';clearTimeout(armT);armT=setTimeout(()=>{c.classList.remove('arm');c.textContent='Clear pen'},3000);return}
+  clearTimeout(armT);c.classList.remove('arm');c.textContent='Clear pen';
+  snap();S.cows=[];S.calves=[];S.mode='cow';save();render();say('Pen cleared (Undo to restore)','ok');tag.focus();
+};
+render();tag.focus();
+}
+</script>
+<script>if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{})</script>
+</body>
+</html>
