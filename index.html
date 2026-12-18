@@ -25,7 +25,11 @@ header{display:flex;align-items:center;justify-content:space-between;gap:8px;mar
 h1{font-size:22px;font-weight:900;margin:0;line-height:1.05}
 button{font:inherit;font-weight:700;border:0;border-radius:10px;min-height:44px;padding:0 14px;cursor:pointer;color:var(--ink);background:var(--card);border:2px solid var(--line)}
 button:focus-visible,input:focus-visible{outline:3px solid var(--green);outline-offset:2px}
-.top{display:flex;gap:6px}
+.top{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+#farmBtn{font-size:14px;padding:0 10px}#farmBtn.on{border-color:var(--green);color:var(--green)}#farmBtn.off{border-color:#c98a00}
+.farm{background:var(--card);border:2px solid var(--line);border-radius:12px;padding:10px 12px;margin-bottom:10px}.farm[hidden]{display:none}.farm p{margin:0 0 8px;font-size:15px}
+.frow{display:flex;gap:6px}.frow input{flex:1;font:700 18px Archivo,system-ui,sans-serif;padding:8px 12px;border-radius:10px;border:2px solid var(--ink);background:var(--bg);color:var(--ink);min-height:48px}
+.frow [hidden]{display:none}
 #clear.arm{background:var(--red);color:#fff;border-color:var(--red)}
 .mode{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:8px}
 .mode button{min-height:56px;font-size:20px}
@@ -72,8 +76,13 @@ li.flash{animation:fl .9s 2}
 <main>
 <header>
 <h1>Pair sorter</h1>
-<div class="top"><button id="undo" type="button">Undo</button><button id="clear" type="button">Clear pen</button></div>
+<div class="top"><button id="farmBtn" type="button">Farm sync: off</button><button id="undo" type="button">Undo</button><button id="clear" type="button">Clear pen</button></div>
 </header>
+<section id="farmP" class="farm" hidden>
+<p id="fstate">Join your farm so every phone sees the same pen and groups. Use the same farm code on each phone.</p>
+<div class="frow"><input id="fcode" placeholder="Farm code" autocapitalize="none" autocorrect="off" spellcheck="false" aria-label="Farm code"><button id="fjoin" type="button">Join</button><button id="fleave" type="button" hidden>Leave farm</button></div>
+<div id="fmsg" class="empty"></div>
+</section>
 <div class="mode" role="group" aria-label="Entering">
 <button id="mCow" type="button" aria-pressed="true">Cows <span id="nCow">0</span></button>
 <button id="mCalf" type="button" aria-pressed="false">Calves <span id="nCalf">0</span></button>
@@ -95,21 +104,53 @@ li.flash{animation:fl .9s 2}
 <div id="pmsg" class="empty"></div>
 </section>
 <section class="groups"><h2>Groups sent to pens <span id="gN"></span></h2><div class="allx" id="allx" hidden><button type="button" id="aPdf">All groups as PDF</button><button type="button" id="aXls">All groups as Excel</button></div><div id="xmsg"></div><div id="gl"></div></section>
-<p class="note">A pair is a cow and calf with exactly the same tag number. Tap × to remove a number. Everything is saved on this phone, so a refresh keeps the pen and the groups.</p>
+<p class="note">A pair is a cow and calf with exactly the same tag number. Tap × to remove a number. Everything is saved on this phone. Join your farm to share the pen and groups with every phone using the same farm code.</p>
 </main>
+<script src="config.js"></script>
 <script>
 {
-const KEY='pairSorter.v1';
-let S={cows:[],calves:[],mode:'cow',groups:[]},hist=[];
-try{const s=JSON.parse(localStorage.getItem(KEY));if(s&&Array.isArray(s.cows))S=Object.assign(S,s);if(!Array.isArray(S.groups))S.groups=[]}catch(e){}
+const KEY1='pairSorter.v1',KEY2='pairSorter.v2',MKEY='pairSorter.mode',FKEY='pairSorter.farm',PKEY='pairSorter.pending';
 const $=id=>document.getElementById(id);
 const tag=$('tag'),msg=$('msg');
 const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
-const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
-const snap=()=>{hist.push(JSON.stringify({cows:S.cows,calves:S.calves,groups:S.groups}));if(hist.length>200)hist.shift()};
-const norm=v=>v.trim().toUpperCase().replace(/\s+/g,'');
+const ls={get(k){try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+const clone=v=>v==null?v:JSON.parse(JSON.stringify(v));
+const enc=n=>encodeURIComponent(n).replace(/\./g,'%2E');
+const KIND={cow:'cows',calf:'calves'};
+const arr=x=>Array.isArray(x)?x.filter(v=>v!=null):x&&typeof x==='object'?Object.values(x):[];
+function norm(t){t=t&&typeof t==='object'?t:{};t.pen=t.pen&&typeof t.pen==='object'?t.pen:{};t.pen.cows=t.pen.cows||{};t.pen.calves=t.pen.calves||{};t.groups=t.groups||{};
+  for(const id in t.groups){const g=t.groups[id];for(const k of ['cows','calves','pairs','cowsOnly','calvesOnly'])g[k]=arr(g[k])}return t}
+let T=ls.get(KEY2);
+if(!T){T={pen:{cows:{},calves:{}},groups:{}};const v1=ls.get(KEY1);
+  if(v1&&Array.isArray(v1.cows)){const now=Date.now();
+    v1.cows.forEach((n,i)=>T.pen.cows[enc(n)]={n,t:now+i});v1.calves.forEach((n,i)=>T.pen.calves[enc(n)]={n,t:now+i});
+    (v1.groups||[]).forEach((g,i)=>{T.groups['m'+i+'_'+now.toString(36)]=Object.assign({t:now-i},g)})}}
+T=norm(T);
+let mode=ls.get(MKEY)==='calf'?'calf':'cow';
+let farm=ls.get(FKEY)||'',pending=ls.get(PKEY)||[],remote=null,hist=[];
+const S={cows:[],calves:[],groups:[]};
+function derive(){
+  const byT=o=>Object.values(o).filter(v=>v&&v.n!=null).sort((a,b)=>(a.t||0)-(b.t||0)).map(v=>String(v.n));
+  S.cows=byT(T.pen.cows);S.calves=byT(T.pen.calves);
+  S.groups=Object.entries(T.groups).map(([id,g])=>Object.assign({id},g)).sort((a,b)=>(b.t||0)-(a.t||0));
+}
+const getP=p=>p.split('/').reduce((o,k)=>o==null?undefined:o[k],T);
+function setP(o,p,v){const ks=p.split('/');for(let i=0;i<ks.length-1;i++){if(o[ks[i]]==null||typeof o[ks[i]]!=='object')o[ks[i]]={};o=o[ks[i]]}if(v==null)delete o[ks[ks.length-1]];else o[ks[ks.length-1]]=v}
+function refresh(){T=norm(T);ls.set(KEY2,T);derive();render()}
+function send(u){
+  if(!farm)return;
+  const id=Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+  pending.push({id,u});ls.set(PKEY,pending);push1({id,u});
+}
+function push1(item){if(!remote)return;remote.update(item.u).then(()=>{pending=pending.filter(x=>x.id!==item.id);ls.set(PKEY,pending);showConn()}).catch(e=>farmMsg('Sync problem: '+(e&&e.code||e)))}
+function commit(u,undoable=true){
+  if(undoable){const inv={};for(const p in u){const v=getP(p);inv[p]=v===undefined?null:clone(v)}hist.push(inv);if(hist.length>200)hist.shift()}
+  for(const p in u)setP(T,p,clone(u[p]));
+  refresh();send(u);
+}
 const say=(t,c)=>{msg.textContent=t;msg.className=c};
 const buzz=p=>{try{navigator.vibrate&&navigator.vibrate(p)}catch(e){}};
+const penPaths=()=>{const u={};for(const k in T.pen.cows)u['pen/cows/'+k]=null;for(const k in T.pen.calves)u['pen/calves/'+k]=null;return u};
 
 function render(){
   const cs=new Set(S.cows),ks=new Set(S.calves);
@@ -123,19 +164,18 @@ function render(){
   $('lK').innerHTML=calvesOnly.map(n=>row(n,'calf')).join('')||'<li class="empty" style="border:0;background:none">—</li>';
   $('cP').textContent=pairs.length;$('cC').textContent=cowsOnly.length;$('cK').textContent=calvesOnly.length;
   $('nCow').textContent=S.cows.length;$('nCalf').textContent=S.calves.length;
-  $('mCow').setAttribute('aria-pressed',S.mode==='cow');$('mCalf').setAttribute('aria-pressed',S.mode==='calf');
-  tag.placeholder=S.mode==='cow'?'Cow #':'Calf #';
+  $('mCow').setAttribute('aria-pressed',mode==='cow');$('mCalf').setAttribute('aria-pressed',mode==='calf');
+  tag.placeholder=mode==='cow'?'Cow #':'Calf #';
   renderGroups();
 }
-
 const split=(cows,calves)=>{const cs=new Set(cows),ks=new Set(calves);return{pairs:calves.filter(n=>cs.has(n)),cowsOnly:cows.filter(n=>!ks.has(n)),calvesOnly:calves.filter(n=>!cs.has(n))}};
-const gText=g=>`${g.pen} (${g.when}): ${g.pairs.length} pairs\nPairs: ${g.pairs.join(', ')||'none'}`+(g.cowsOnly.length?`\nDry/no calf cows: ${g.cowsOnly.join(', ')}`:'')+(g.calvesOnly.length?`\nCalves with no cow: ${g.calvesOnly.join(', ')}`:'');
+const gText=g=>`${g.pen} (${g.when}): ${g.pairs.length} pairs\nPairs: ${g.pairs.join(', ')||'none'}`+(g.cowsOnly.length?`\nCows with no calf: ${g.cowsOnly.join(', ')}`:'')+(g.calvesOnly.length?`\nCalves with no cow: ${g.calvesOnly.join(', ')}`:'');
 function renderGroups(){
   $('gN').textContent=S.groups.length?`(${S.groups.length})`:'';
   $('allx').hidden=S.groups.length<2;
-  $('gl').innerHTML=S.groups.length?S.groups.map((g,i)=>`<details><summary>${esc(g.pen)} <span>${g.pairs.length} pairs · ${esc(g.when)}</span></summary>
+  $('gl').innerHTML=S.groups.length?S.groups.map(g=>{const i=esc(g.id);return `<details><summary>${esc(g.pen)} <span>${g.pairs.length} pairs · ${esc(g.when)}</span></summary>
 <p class="g">Pairs: ${esc(g.pairs.join(', ')||'none')}</p>${g.cowsOnly.length?`<p>Cows, no calf: ${esc(g.cowsOnly.join(', '))}</p>`:''}${g.calvesOnly.length?`<p>Calves, no cow: ${esc(g.calvesOnly.join(', '))}</p>`:''}
-<div class="gbtn"><button type="button" data-pdf="${i}">PDF</button><button type="button" data-xls="${i}">Excel</button><button type="button" data-copy="${i}">Copy</button><button type="button" data-reopen="${i}">Reopen</button><button type="button" data-del="${i}">Delete</button></div></details>`).join(''):'<div class="empty">None yet. Sorted groups show up here with their pen.</div>';
+<div class="gbtn"><button type="button" data-pdf="${i}">PDF</button><button type="button" data-xls="${i}">Excel</button><button type="button" data-copy="${i}">Copy</button><button type="button" data-reopen="${i}">Reopen</button><button type="button" data-del="${i}">Delete</button></div></details>`}).join(''):'<div class="empty">None yet. Sorted groups show up here with their pen.</div>';
 }
 $('pf').addEventListener('submit',e=>{
   e.preventDefault();
@@ -143,13 +183,13 @@ $('pf').addEventListener('submit',e=>{
   if(!S.cows.length&&!S.calves.length){$('pmsg').textContent='The pen is empty. Enter some numbers first.';return}
   if(!pen){$('pmsg').textContent='Type a pen or area name first.';$('pen').focus();return}
   const d=new Date(),when=d.toLocaleDateString([], {month:'short',day:'numeric'})+' '+d.toLocaleTimeString([], {hour:'numeric',minute:'2-digit'});
-  snap();
-  const g=Object.assign({pen,when,cows:S.cows.slice(),calves:S.calves.slice()},split(S.cows,S.calves));
-  S.groups.unshift(g);S.cows=[];S.calves=[];S.mode='cow';save();render();
+  const g=Object.assign({pen,when,t:Date.now(),cows:S.cows.slice(),calves:S.calves.slice()},split(S.cows,S.calves));
+  const id='g'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+  commit(Object.assign(penPaths(),{['groups/'+id]:g}));
+  mode='cow';ls.set(MKEY,mode);render();
   $('pen').value='';$('pmsg').textContent='';
   say(`${g.pairs.length} pairs sent to ${pen}. Pen cleared for the next group.`,'pair');tag.focus();
 });
-
 const XMSG=t=>{$('xmsg').textContent=t};
 let dl=null;
 (async()=>{try{dl=window.claude?.use?await window.claude.use('downloads'):null}catch(e){dl=null}})();
@@ -204,15 +244,18 @@ async function toPdf(gs){
   });
   await saveFile(fname(gs,'pdf'),doc.output('arraybuffer'));
 }
+const gById=id=>S.groups.find(g=>g.id===id);
 $('aPdf').onclick=()=>toPdf(S.groups);
 $('aXls').onclick=()=>toXls(S.groups);
 $('gl').addEventListener('click',e=>{
   const b=e.target.closest('button');if(!b)return;
-  if(b.dataset.pdf){toPdf([S.groups[+b.dataset.pdf]]);return}
-  if(b.dataset.xls){toXls([S.groups[+b.dataset.xls]]);return}
-  if(b.dataset.copy){const g=S.groups[+b.dataset.copy];navigator.clipboard.writeText(gText(g)).then(()=>{b.textContent='Copied'},()=>{b.textContent='Copy blocked'});setTimeout(()=>b.textContent='Copy',1500);return}
-  if(b.dataset.del){const i=+b.dataset.del;if(b.textContent!=='Tap again'){b.textContent='Tap again';setTimeout(()=>{b.textContent='Delete'},3000);return}snap();S.groups.splice(i,1);save();render();say('Group deleted (Undo to restore)','ok');return}
-  if(b.dataset.reopen){const i=+b.dataset.reopen;if(S.cows.length||S.calves.length){say('Send or clear the current pen before reopening a group','dup');return}snap();const g=S.groups.splice(i,1)[0];S.cows=g.cows||g.pairs.concat(g.cowsOnly);S.calves=g.calves||g.pairs.concat(g.calvesOnly);save();render();say(`Reopened ${g.pen}`,'ok');window.scrollTo(0,0);tag.focus()}
+  if(b.dataset.pdf){toPdf([gById(b.dataset.pdf)]);return}
+  if(b.dataset.xls){toXls([gById(b.dataset.xls)]);return}
+  if(b.dataset.copy){const g=gById(b.dataset.copy);navigator.clipboard.writeText(gText(g)).then(()=>{b.textContent='Copied'},()=>{b.textContent='Copy blocked'});setTimeout(()=>b.textContent='Copy',1500);return}
+  if(b.dataset.del){const id=b.dataset.del;if(b.textContent!=='Tap again'){b.textContent='Tap again';setTimeout(()=>{b.textContent='Delete'},3000);return}commit({['groups/'+id]:null});say('Group deleted (Undo to restore)','ok');return}
+  if(b.dataset.reopen){const g=gById(b.dataset.reopen);if(!g)return;if(S.cows.length||S.calves.length){say('Send or clear the current pen before reopening a group','dup');return}
+    const u={['groups/'+g.id]:null},now=Date.now();(g.cows.length?g.cows:g.pairs.concat(g.cowsOnly)).forEach((n,i)=>u['pen/cows/'+enc(n)]={n,t:now+i});(g.calves.length?g.calves:g.pairs.concat(g.calvesOnly)).forEach((n,i)=>u['pen/calves/'+enc(n)]={n,t:now+i});
+    commit(u);say(`Reopened ${g.pen}`,'ok');window.scrollTo(0,0);tag.focus()}
 });
 function flash(n,kind){
   for(const li of document.querySelectorAll('li[data-n]')){
@@ -220,38 +263,87 @@ function flash(n,kind){
   }
 }
 function add(){
-  const n=norm(tag.value);tag.value='';tag.focus();
+  const n=tag.value.trim().toUpperCase().replace(/\s+/g,'');tag.value='';tag.focus();
   if(!n)return;
-  const kind=S.mode,list=kind==='cow'?S.cows:S.calves,other=kind==='cow'?S.calves:S.cows;
+  const kind=mode,list=kind==='cow'?S.cows:S.calves,other=kind==='cow'?S.calves:S.cows;
   const label=kind==='cow'?'Cow':'Calf';
   if(list.includes(n)){say(`DUPLICATE: ${label} ${n} already entered`,'dup');buzz([80,60,80,60,80]);flash(n,kind);return}
-  snap();list.push(n);save();render();
+  commit({[`pen/${KIND[kind]}/${enc(n)}`]:{n,t:Date.now()}});
   if(other.includes(n)){say(`PAIR ${n}`,'pair');buzz(150)}
   else{say(`${label} ${n} added`,'ok');buzz(30)}
 }
-function setMode(m){S.mode=m;save();render();say(m==='cow'?'Entering cows':'Entering calves','ok');tag.focus()}
+function setMode(m){mode=m;ls.set(MKEY,m);render();say(m==='cow'?'Entering cows':'Entering calves','ok');tag.focus()}
 $('f').addEventListener('submit',e=>{e.preventDefault();add()});
 $('mCow').onclick=()=>setMode('cow');
 $('mCalf').onclick=()=>setMode('calf');
 $('kb').onclick=()=>{const num=tag.inputMode==='numeric';tag.inputMode=num?'text':'numeric';$('kb').textContent=num?'123':'ABC';tag.blur();setTimeout(()=>tag.focus(),50)};
 document.querySelector('.cols').addEventListener('click',e=>{
   const b=e.target.closest('button[data-rm]');if(!b)return;
-  const n=b.closest('li').dataset.n,kind=b.dataset.rm,list=kind==='cow'?S.cows:S.calves;
-  snap();list.splice(list.indexOf(n),1);save();render();
-  say(`Removed ${kind==='cow'?'cow':'calf'} ${n} (Undo to restore)`,'ok');
+  const n=b.closest('li').dataset.n,kind=b.dataset.rm;
+  commit({[`pen/${KIND[kind]}/${enc(n)}`]:null});
+  say(`Removed ${kind} ${n} (Undo to restore)`,'ok');
 });
 $('undo').onclick=()=>{
-  const h=hist.pop();if(!h){say('Nothing to undo','ok');return}
-  Object.assign(S,JSON.parse(h));save();render();say('Undone','ok');tag.focus();
+  const inv=hist.pop();if(!inv){say('Nothing to undo','ok');return}
+  commit(inv,false);say('Undone','ok');tag.focus();
 };
 let armT;
 $('clear').onclick=()=>{
   const c=$('clear');
   if(!c.classList.contains('arm')){c.classList.add('arm');c.textContent='Tap again';clearTimeout(armT);armT=setTimeout(()=>{c.classList.remove('arm');c.textContent='Clear pen'},3000);return}
   clearTimeout(armT);c.classList.remove('arm');c.textContent='Clear pen';
-  snap();S.cows=[];S.calves=[];S.mode='cow';save();render();say('Pen cleared (Undo to restore)','ok');tag.focus();
+  commit(penPaths());mode='cow';ls.set(MKEY,mode);render();say('Pen cleared (Undo to restore)','ok');tag.focus();
 };
-render();tag.focus();
+
+/* ---- farm sync ---- */
+const farmMsg=t=>{$('fmsg').textContent=t};
+let online=false,unsub=[];
+function showConn(){
+  const b=$('farmBtn');
+  if(!farm){b.textContent='Farm sync: off';b.className='';$('fcode').hidden=false;$('fjoin').hidden=false;$('fleave').hidden=true;return}
+  const waiting=pending.length;
+  b.textContent=online?(waiting?'Syncing…':'Farm: synced'):(remote?`Offline${waiting?', '+waiting+' to send':''}`:'Farm: connecting');
+  b.className=online&&!waiting?'on':'off';
+  $('fcode').hidden=true;$('fjoin').hidden=true;$('fleave').hidden=false;
+  $('fstate').textContent=`On farm "${farm}". Everyone with this code sees the same pen and groups.`;
+}
+const SDK='https://www.gstatic.com/firebasejs/13.4.0/';
+let fb=null;
+async function connect(){
+  showConn();
+  const cfg=window.FIREBASE_CONFIG;
+  if(!cfg){farmMsg('Farm sync isn\'t switched on in this app yet.');return}
+  try{
+    if(!fb){const [A,U,D]=await Promise.all([import(SDK+'firebase-app.js'),import(SDK+'firebase-auth.js'),import(SDK+'firebase-database.js')]);
+      const app=A.initializeApp(cfg),auth=U.getAuth(app);
+      fb={U,D,auth,db:D.getDatabase(app)}}
+    await fb.auth.authStateReady();
+    if(!fb.auth.currentUser)await fb.U.signInAnonymously(fb.auth);
+  }catch(e){farmMsg('Can\'t reach the farm right now. Your entries are kept and will send when you have signal.');showConn();setTimeout(()=>farm&&!remote&&connect(),15000);return}
+  const r=fb.D.ref(fb.db,'farms/'+farm);
+  remote={update:u=>fb.D.update(r,u)};
+  pending.forEach(push1);
+  unsub.push(fb.D.onValue(r,s=>{T=norm(s.val()||{});ls.set(KEY2,T);derive();render();farmMsg('')},e=>{farmMsg('The farm refused access ('+(e&&e.code||'error')+'). Check the farm code.')}));
+  unsub.push(fb.D.onValue(fb.D.ref(fb.db,'.info/connected'),s=>{online=!!s.val();showConn()}));
+  showConn();
+}
+function tree2paths(){const u={};for(const k in T.pen.cows)u['pen/cows/'+k]=T.pen.cows[k];for(const k in T.pen.calves)u['pen/calves/'+k]=T.pen.calves[k];for(const id in T.groups)u['groups/'+id]=T.groups[id];return u}
+$('farmBtn').onclick=()=>{const p=$('farmP');p.hidden=!p.hidden;if(!p.hidden&&!farm)$('fcode').focus()};
+$('fjoin').onclick=()=>{
+  const code=$('fcode').value.trim().toLowerCase();
+  if(!window.FIREBASE_CONFIG){farmMsg('Farm sync isn\'t switched on in this app yet.');return}
+  if(!/^[a-z0-9_-]{8,40}$/.test(code)){farmMsg('Use 8 or more letters or numbers, no spaces.');return}
+  farm=code;ls.set(FKEY,farm);
+  const u=tree2paths();if(Object.keys(u).length){pending.push({id:'join'+Date.now(),u});ls.set(PKEY,pending)}
+  hist=[];$('fcode').value='';farmMsg('Joining…');connect();
+};
+$('fleave').onclick=()=>{
+  const b=$('fleave');if(b.textContent!=='Tap again to leave'){b.textContent='Tap again to leave';setTimeout(()=>b.textContent='Leave farm',3000);return}
+  b.textContent='Leave farm';unsub.forEach(f=>{try{f()}catch(e){}});unsub=[];remote=null;online=false;farm='';pending=[];hist=[];
+  ls.set(FKEY,'');ls.set(PKEY,[]);farmMsg('Left the farm. This phone keeps a copy of what was there.');showConn();
+};
+derive();render();showConn();tag.focus();
+if(!window.FIREBASE_CONFIG)$('farmBtn').hidden=true;else if(farm)connect();
 }
 </script>
 <script>if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{})</script>
