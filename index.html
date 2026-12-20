@@ -30,7 +30,9 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--green);outline-
 .farm{background:var(--card);border:2px solid var(--line);border-radius:12px;padding:10px 12px;margin-bottom:10px}.farm[hidden]{display:none}.farm p{margin:0 0 8px;font-size:15px}
 .frow{display:flex;gap:6px}.frow input{flex:1;font:700 18px Archivo,system-ui,sans-serif;padding:8px 12px;border-radius:10px;border:2px solid var(--ink);background:var(--bg);color:var(--ink);min-height:48px}
 .frow [hidden]{display:none}
-.ph{font-size:17px;margin:4px 0 6px}.hint{font-size:14px;color:var(--mute);margin:0 0 8px}
+.ph{font-size:17px;margin:4px 0 6px}
+.steps{margin:0 0 8px;padding-left:22px;font-size:15px;display:grid;gap:6px}.farm a{color:var(--green)}
+.rtest{width:100%;font:900 24px Archivo,system-ui,sans-serif;padding:8px 12px;border-radius:10px;border:2px dashed var(--ink);background:var(--bg);color:var(--ink);min-height:52px;text-align:center}.hint{font-size:14px;color:var(--mute);margin:0 0 8px}
 .hgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:6px;margin-bottom:8px}
 .hgrid input,.hgrid select,#hSearch{font:700 17px Archivo,system-ui,sans-serif;padding:8px 10px;border-radius:10px;border:2px solid var(--line);background:var(--bg);color:var(--ink);min-height:46px;width:100%}
 .hgrid label{font-size:13px;color:var(--mute);display:grid;gap:3px}
@@ -85,12 +87,28 @@ li.flash{animation:fl .9s 2}
 <main>
 <header>
 <h1>Pair sorter</h1>
-<div class="top"><button id="farmBtn" type="button">Farm sync: off</button><button id="herdBtn" type="button">Herd</button><button id="undo" type="button">Undo</button><button id="clear" type="button">Clear pen</button></div>
+<div class="top"><button id="farmBtn" type="button">Farm sync: off</button><button id="rdrBtn" type="button">Reader</button><button id="herdBtn" type="button">Herd</button><button id="undo" type="button">Undo</button><button id="clear" type="button">Clear pen</button></div>
 </header>
 <section id="farmP" class="farm" hidden>
 <p id="fstate">Join your farm so every phone sees the same pen and groups. Use the same farm code on each phone.</p>
 <div class="frow"><input id="fcode" placeholder="Farm code" autocapitalize="none" autocorrect="off" spellcheck="false" aria-label="Farm code"><button id="fjoin" type="button">Join</button><button id="fleave" type="button" hidden>Leave farm</button></div>
 <div id="fmsg" class="empty"></div>
+</section>
+<section id="rdrP" class="farm" hidden>
+<h2 class="ph">Connect a Bluetooth tag reader</h2>
+<p class="hint">TrueTest stick readers (XRS2, XRS2i, SRS2) connect like a Bluetooth keyboard. There's no connect button in the app: you pair the reader once in your phone's settings, then every scan types into the number box.</p>
+<ol class="steps">
+<li><b>On the reader:</b> open the Bluetooth settings and set the connect mode to <b>HID</b>. It needs reader software 1.4.01 or newer.</li>
+<li><b>On your phone:</b> open Settings, then Bluetooth, and pair with the reader. It shows up by its name or serial number.</li>
+<li><b>In this app:</b> tap the big number box and scan a tag. The number fills in and gets added by itself.</li>
+</ol>
+<p class="hint">The phone's on-screen keyboard may hide while the reader is connected. That's normal. Pick Cows or Calves first, like when typing.</p>
+<p class="hint">Scans show the long EID number unless the tag is in your <b>Herd</b> list with its EID. Then you see the tag number and owner instead.</p>
+<p class="hint">When you're done, set the reader back to <b>Default</b> mode if you use it with a scale indicator.</p>
+<h2 class="ph">Test a scan</h2>
+<input id="rTest" class="rtest" placeholder="Tap here, then scan a tag" autocomplete="off" aria-label="Test scan">
+<div id="rMsg" class="empty">Nothing scanned yet.</div>
+<p class="hint">More help: <a href="https://support.livestock.datamars.com/en/articles/9922780-scanning-eids-onto-your-windows-computer-apple-and-android-devices">Datamars guide to HID mode</a></p>
 </section>
 <section id="herdP" class="farm" hidden>
 <h2 class="ph">Herd list <span id="hN"></span></h2>
@@ -345,6 +363,14 @@ $('clear').onclick=()=>{
 };
 
 
+/* ---- reader help ---- */
+$('rdrBtn').onclick=()=>{const p=$('rdrP');p.hidden=!p.hidden;if(p.hidden)tag.focus()};
+{let first=0;
+$('rTest').addEventListener('keydown',e=>{if(!first)first=performance.now();if(e.key==='Enter'){e.preventDefault();
+  const v=$('rTest').value.replace(/\s+/g,''),ms=performance.now()-first;first=0;$('rTest').value='';if(!v)return;
+  const t=/^\d{12,16}$/.test(v)&&eidIx[v];
+  $('rMsg').textContent=`Got ${v}`+(t?`, which is tag ${t}${ownerOf(t)?' ('+ownerOf(t)+')':''}`:/^\d{12,16}$/.test(v)?', an EID that is not in your herd list':'')+(ms<300&&v.length>6?'. The reader is working.':'.');
+  $('rdrBtn').textContent='Reader ✓';}});}
 /* ---- herd list ---- */
 $('herdBtn').onclick=()=>{const p=$('herdP');p.hidden=!p.hidden;if(!p.hidden)$('hTag').focus();else tag.focus()};
 function renderHerd(){
