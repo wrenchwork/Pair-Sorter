@@ -30,6 +30,15 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--green);outline-
 .farm{background:var(--card);border:2px solid var(--line);border-radius:12px;padding:10px 12px;margin-bottom:10px}.farm[hidden]{display:none}.farm p{margin:0 0 8px;font-size:15px}
 .frow{display:flex;gap:6px}.frow input{flex:1;font:700 18px Archivo,system-ui,sans-serif;padding:8px 12px;border-radius:10px;border:2px solid var(--ink);background:var(--bg);color:var(--ink);min-height:48px}
 .frow [hidden]{display:none}
+.ph{font-size:17px;margin:4px 0 6px}.hint{font-size:14px;color:var(--mute);margin:0 0 8px}
+.hgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:6px;margin-bottom:8px}
+.hgrid input,.hgrid select,#hSearch{font:700 17px Archivo,system-ui,sans-serif;padding:8px 10px;border-radius:10px;border:2px solid var(--line);background:var(--bg);color:var(--ink);min-height:46px;width:100%}
+.hgrid label{font-size:13px;color:var(--mute);display:grid;gap:3px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}.chips span{background:var(--bg);border:1px solid var(--line);border-radius:20px;padding:3px 10px;font-size:14px}
+.hlist{margin-top:8px;max-height:320px;overflow:auto}.hlist li{font-size:17px;min-height:42px}.hlist li small{font-size:13px}
+#iFile{font-size:15px;margin-bottom:8px;max-width:100%}
+li .own{display:block;font-size:12px;font-weight:700;color:var(--mute);line-height:1.1;overflow-wrap:anywhere}
+li>span{min-width:0}
 #clear.arm{background:var(--red);color:#fff;border-color:var(--red)}
 .mode{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:8px}
 .mode button{min-height:56px;font-size:20px}
@@ -76,12 +85,40 @@ li.flash{animation:fl .9s 2}
 <main>
 <header>
 <h1>Pair sorter</h1>
-<div class="top"><button id="farmBtn" type="button">Farm sync: off</button><button id="undo" type="button">Undo</button><button id="clear" type="button">Clear pen</button></div>
+<div class="top"><button id="farmBtn" type="button">Farm sync: off</button><button id="herdBtn" type="button">Herd</button><button id="undo" type="button">Undo</button><button id="clear" type="button">Clear pen</button></div>
 </header>
 <section id="farmP" class="farm" hidden>
 <p id="fstate">Join your farm so every phone sees the same pen and groups. Use the same farm code on each phone.</p>
 <div class="frow"><input id="fcode" placeholder="Farm code" autocapitalize="none" autocorrect="off" spellcheck="false" aria-label="Farm code"><button id="fjoin" type="button">Join</button><button id="fleave" type="button" hidden>Leave farm</button></div>
 <div id="fmsg" class="empty"></div>
+</section>
+<section id="herdP" class="farm" hidden>
+<h2 class="ph">Herd list <span id="hN"></span></h2>
+<p class="hint">Tag numbers with their owner. The owner shows under each number as you sort. Add the EID too if you scan with a TruTest reader.</p>
+<form id="hf" class="hgrid" autocomplete="off">
+<input id="hTag" placeholder="Tag #" inputmode="numeric" aria-label="Tag number">
+<input id="hOwn" placeholder="Owner" list="owners" aria-label="Owner">
+<input id="hEid" placeholder="EID (optional)" inputmode="numeric" aria-label="EID">
+<button type="submit">Save</button>
+</form>
+<datalist id="owners"></datalist>
+<div id="hOwners" class="chips"></div>
+<div class="frow"><input id="hSearch" placeholder="Find a tag or owner" aria-label="Find in herd"><button type="button" id="hXls">Excel</button></div>
+<ul id="hList" class="hlist"></ul>
+<h2 class="ph">Import a file</h2>
+<p class="hint">A CSV or Excel file, like a TruTest / Datamars export or your own herd sheet.</p>
+<input type="file" id="iFile" accept=".csv,.txt,.xlsx,.xls">
+<div id="iMap" hidden>
+<p id="iInfo" class="hint"></p>
+<div class="hgrid">
+<label>Tag # column<select id="iTag"></select></label>
+<label>EID column<select id="iEid"></select></label>
+<label>Owner column<select id="iOwn"></select></label>
+<label>Put them in<select id="iTo"><option value="herd">Herd list</option><option value="cow">Pen: cows</option><option value="calf">Pen: calves</option></select></label>
+</div>
+<button type="button" id="iGo">Import</button>
+</div>
+<div id="iMsg" class="empty"></div>
 </section>
 <div class="mode" role="group" aria-label="Entering">
 <button id="mCow" type="button" aria-pressed="true">Cows <span id="nCow">0</span></button>
@@ -104,7 +141,7 @@ li.flash{animation:fl .9s 2}
 <div id="pmsg" class="empty"></div>
 </section>
 <section class="groups"><h2>Groups sent to pens <span id="gN"></span></h2><div class="allx" id="allx" hidden><button type="button" id="aPdf">All groups as PDF</button><button type="button" id="aXls">All groups as Excel</button></div><div id="xmsg"></div><div id="gl"></div></section>
-<p class="note">A pair is a cow and calf with exactly the same tag number. Tap × to remove a number. Everything is saved on this phone. Join your farm to share the pen and groups with every phone using the same farm code.</p>
+<p class="note">A pair is a cow and calf with exactly the same tag number. Tap × to remove a number. Tag readers: set a TruTest stick reader to HID mode and pair it with the phone; scans type straight into the number box. Everything is saved on this phone. Join your farm to share the pen and groups with every phone using the same farm code.</p>
 </main>
 <script src="config.js"></script>
 <script>
@@ -118,7 +155,7 @@ const clone=v=>v==null?v:JSON.parse(JSON.stringify(v));
 const enc=n=>encodeURIComponent(n).replace(/\./g,'%2E');
 const KIND={cow:'cows',calf:'calves'};
 const arr=x=>Array.isArray(x)?x.filter(v=>v!=null):x&&typeof x==='object'?Object.values(x):[];
-function norm(t){t=t&&typeof t==='object'?t:{};t.pen=t.pen&&typeof t.pen==='object'?t.pen:{};t.pen.cows=t.pen.cows||{};t.pen.calves=t.pen.calves||{};t.groups=t.groups||{};
+function norm(t){t=t&&typeof t==='object'?t:{};t.pen=t.pen&&typeof t.pen==='object'?t.pen:{};t.pen.cows=t.pen.cows||{};t.pen.calves=t.pen.calves||{};t.groups=t.groups||{};t.herd=t.herd&&typeof t.herd==='object'?t.herd:{};
   for(const id in t.groups){const g=t.groups[id];for(const k of ['cows','calves','pairs','cowsOnly','calvesOnly'])g[k]=arr(g[k])}return t}
 let T=ls.get(KEY2);
 if(!T){T={pen:{cows:{},calves:{}},groups:{}};const v1=ls.get(KEY1);
@@ -136,7 +173,7 @@ function derive(){
 }
 const getP=p=>p.split('/').reduce((o,k)=>o==null?undefined:o[k],T);
 function setP(o,p,v){const ks=p.split('/');for(let i=0;i<ks.length-1;i++){if(o[ks[i]]==null||typeof o[ks[i]]!=='object')o[ks[i]]={};o=o[ks[i]]}if(v==null)delete o[ks[ks.length-1]];else o[ks[ks.length-1]]=v}
-function refresh(){T=norm(T);ls.set(KEY2,T);derive();render()}
+function refresh(){T=norm(T);ls.set(KEY2,T);reindex();derive();render()}
 function send(u){
   if(!farm)return;
   const id=Date.now().toString(36)+Math.random().toString(36).slice(2,7);
@@ -150,6 +187,12 @@ function commit(u,undoable=true){
 }
 const say=(t,c)=>{msg.textContent=t;msg.className=c};
 const buzz=p=>{try{navigator.vibrate&&navigator.vibrate(p)}catch(e){}};
+let eidIx={};
+const herdOf=n=>T.herd[enc(n)];
+const ownerOf=n=>{const h=herdOf(n);return h&&h.owner?String(h.owner):''};
+const ownTxt=n=>{const o=ownerOf(n);return o?`<small class="own">${esc(o)}</small>`:''};
+const withOwn=n=>{const o=ownerOf(n);return o?`${n} (${o})`:n};
+function reindex(){eidIx={};for(const k in T.herd){const h=T.herd[k];if(h&&h.eid)eidIx[String(h.eid).replace(/\s+/g,'')]=String(h.tag)}}
 const penPaths=()=>{const u={};for(const k in T.pen.cows)u['pen/cows/'+k]=null;for(const k in T.pen.calves)u['pen/calves/'+k]=null;return u};
 
 function render(){
@@ -157,8 +200,8 @@ function render(){
   const pairs=S.calves.filter(n=>cs.has(n));
   const cowsOnly=S.cows.filter(n=>!ks.has(n)).slice().reverse();
   const calvesOnly=S.calves.filter(n=>!cs.has(n)).slice().reverse();
-  const row=(n,kind)=>`<li data-n="${esc(n)}" data-k="${kind}"><span>${esc(n)}</span><button type="button" aria-label="Remove ${esc(n)}" data-rm="${kind}">×</button></li>`;
-  const prow=n=>`<li data-n="${esc(n)}" data-k="pair"><span>${esc(n)}</span><button type="button" aria-label="Remove calf ${esc(n)} from pair" data-rm="calf">×</button></li>`;
+  const row=(n,kind)=>`<li data-n="${esc(n)}" data-k="${kind}"><span>${esc(n)}${ownTxt(n)}</span><button type="button" aria-label="Remove ${esc(n)}" data-rm="${kind}">×</button></li>`;
+  const prow=n=>`<li data-n="${esc(n)}" data-k="pair"><span>${esc(n)}${ownTxt(n)}</span><button type="button" aria-label="Remove calf ${esc(n)} from pair" data-rm="calf">×</button></li>`;
   $('lP').innerHTML=pairs.slice().reverse().map(prow).join('')||'<li class="empty" style="border:0;background:none">None yet</li>';
   $('lC').innerHTML=cowsOnly.map(n=>row(n,'cow')).join('')||'<li class="empty" style="border:0;background:none">—</li>';
   $('lK').innerHTML=calvesOnly.map(n=>row(n,'calf')).join('')||'<li class="empty" style="border:0;background:none">—</li>';
@@ -166,10 +209,10 @@ function render(){
   $('nCow').textContent=S.cows.length;$('nCalf').textContent=S.calves.length;
   $('mCow').setAttribute('aria-pressed',mode==='cow');$('mCalf').setAttribute('aria-pressed',mode==='calf');
   tag.placeholder=mode==='cow'?'Cow #':'Calf #';
-  renderGroups();
+  renderGroups();renderHerd();
 }
 const split=(cows,calves)=>{const cs=new Set(cows),ks=new Set(calves);return{pairs:calves.filter(n=>cs.has(n)),cowsOnly:cows.filter(n=>!ks.has(n)),calvesOnly:calves.filter(n=>!cs.has(n))}};
-const gText=g=>`${g.pen} (${g.when}): ${g.pairs.length} pairs\nPairs: ${g.pairs.join(', ')||'none'}`+(g.cowsOnly.length?`\nCows with no calf: ${g.cowsOnly.join(', ')}`:'')+(g.calvesOnly.length?`\nCalves with no cow: ${g.calvesOnly.join(', ')}`:'');
+const gText=g=>`${g.pen} (${g.when}): ${g.pairs.length} pairs\nPairs: ${g.pairs.map(withOwn).join(', ')||'none'}`+(g.cowsOnly.length?`\nCows with no calf: ${g.cowsOnly.join(', ')}`:'')+(g.calvesOnly.length?`\nCalves with no cow: ${g.calvesOnly.join(', ')}`:'');
 function renderGroups(){
   $('gN').textContent=S.groups.length?`(${S.groups.length})`:'';
   $('allx').hidden=S.groups.length<2;
@@ -183,7 +226,8 @@ $('pf').addEventListener('submit',e=>{
   if(!S.cows.length&&!S.calves.length){$('pmsg').textContent='The pen is empty. Enter some numbers first.';return}
   if(!pen){$('pmsg').textContent='Type a pen or area name first.';$('pen').focus();return}
   const d=new Date(),when=d.toLocaleDateString([], {month:'short',day:'numeric'})+' '+d.toLocaleTimeString([], {hour:'numeric',minute:'2-digit'});
-  const g=Object.assign({pen,when,t:Date.now(),cows:S.cows.slice(),calves:S.calves.slice()},split(S.cows,S.calves));
+  const owners={};S.cows.concat(S.calves).forEach(n=>{const o=ownerOf(n);if(o)owners[enc(n)]=o});
+  const g=Object.assign({pen,when,t:Date.now(),cows:S.cows.slice(),calves:S.calves.slice(),owners},split(S.cows,S.calves));
   const id='g'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
   commit(Object.assign(penPaths(),{['groups/'+id]:g}));
   mode='cow';ls.set(MKEY,mode);render();
@@ -216,9 +260,10 @@ async function toXls(gs){
   const X=window.XLSX,wb=X.utils.book_new();
   const sum=[['Pen / area','Sorted','Pairs','Cows, no calf','Calves, no cow']].concat(gs.map(g=>[g.pen,g.when,g.pairs.length,g.cowsOnly.length,g.calvesOnly.length]));
   const s1=X.utils.aoa_to_sheet(sum);s1['!cols']=[{wch:18},{wch:16},{wch:8},{wch:14},{wch:14}];X.utils.book_append_sheet(wb,s1,'Summary');
-  const rows=[['Pen / area','Sorted','Tag','Status']];
-  gs.forEach(g=>STAT.forEach(([k,l])=>g[k].forEach(n=>rows.push([g.pen,g.when,n,l]))));
-  const s2=X.utils.aoa_to_sheet(rows);s2['!cols']=[{wch:18},{wch:16},{wch:10},{wch:14}];X.utils.book_append_sheet(wb,s2,'Tags');
+  const gOwn=(g,n)=>(g.owners&&g.owners[enc(n)])||ownerOf(n);
+  const rows=[['Pen / area','Sorted','Tag','Owner','Status']];
+  gs.forEach(g=>STAT.forEach(([k,l])=>g[k].forEach(n=>rows.push([g.pen,g.when,n,gOwn(g,n),l]))));
+  const s2=X.utils.aoa_to_sheet(rows);s2['!cols']=[{wch:18},{wch:16},{wch:10},{wch:14},{wch:14}];X.utils.book_append_sheet(wb,s2,'Tags');
   await saveFile(fname(gs,'xlsx'),new Uint8Array(X.write(wb,{type:'array',bookType:'xlsx'})));
 }
 async function toPdf(gs){
@@ -235,7 +280,7 @@ async function toPdf(gs){
     doc.setFontSize(12);doc.text(`${pl(g.pairs.length,'pair')}   ·   ${pl(g.cowsOnly.length,'cow')} with no calf   ·   ${pl(g.calvesOnly.length,'calf','calves')} with no cow`,M,y);y+=20;
     STAT.forEach(([k,l],i)=>{
       const lbl=i===0?'Pairs':i===1?'Cows, no calf':'Calves, no cow';
-      const lines=doc.splitTextToSize(g[k].length?g[k].join(',  '):'None',W-2*M-110);
+      const lines=doc.splitTextToSize(g[k].length?g[k].map(n=>{const o=(g.owners&&g.owners[enc(n)])||ownerOf(n);return o?n+' ('+o+')':n}).join(',  '):'None',W-2*M-110);
       room(16*lines.length+6);
       doc.setFont('helvetica','bold');if(i===0)doc.setTextColor(31,157,76);doc.text(lbl,M,y);doc.setTextColor(0);
       doc.setFont('helvetica','normal');doc.text(lines,M+110,y);y+=16*lines.length+6;
@@ -263,14 +308,18 @@ function flash(n,kind){
   }
 }
 function add(){
-  const n=tag.value.trim().toUpperCase().replace(/\s+/g,'');tag.value='';tag.focus();
+  let n=tag.value.trim().toUpperCase().replace(/\s+/g,'');tag.value='';tag.focus();
   if(!n)return;
+  let n0=n;
+  if(/^\d{12,16}$/.test(n)){const v=eidIx[n];if(v)n=v}
   const kind=mode,list=kind==='cow'?S.cows:S.calves,other=kind==='cow'?S.calves:S.cows;
   const label=kind==='cow'?'Cow':'Calf';
   if(list.includes(n)){say(`DUPLICATE: ${label} ${n} already entered`,'dup');buzz([80,60,80,60,80]);flash(n,kind);return}
   commit({[`pen/${KIND[kind]}/${enc(n)}`]:{n,t:Date.now()}});
-  if(other.includes(n)){say(`PAIR ${n}`,'pair');buzz(150)}
-  else{say(`${label} ${n} added`,'ok');buzz(30)}
+  const o=ownerOf(n),ot=o?` · ${o}`:'',scan=n!==n0?` (scanned ${n0})`:'';
+  if(other.includes(n)){say(`PAIR ${n}${ot}`,'pair');buzz(150)}
+  else if(/^\d{12,16}$/.test(n)){say(`${label} EID ${n} added, not in herd list`,'ok');buzz(30)}
+  else{say(`${label} ${n} added${ot}${scan}`,'ok');buzz(30)}
 }
 function setMode(m){mode=m;ls.set(MKEY,m);render();say(m==='cow'?'Entering cows':'Entering calves','ok');tag.focus()}
 $('f').addEventListener('submit',e=>{e.preventDefault();add()});
@@ -293,6 +342,93 @@ $('clear').onclick=()=>{
   if(!c.classList.contains('arm')){c.classList.add('arm');c.textContent='Tap again';clearTimeout(armT);armT=setTimeout(()=>{c.classList.remove('arm');c.textContent='Clear pen'},3000);return}
   clearTimeout(armT);c.classList.remove('arm');c.textContent='Clear pen';
   commit(penPaths());mode='cow';ls.set(MKEY,mode);render();say('Pen cleared (Undo to restore)','ok');tag.focus();
+};
+
+
+/* ---- herd list ---- */
+$('herdBtn').onclick=()=>{const p=$('herdP');p.hidden=!p.hidden;if(!p.hidden)$('hTag').focus();else tag.focus()};
+function renderHerd(){
+  const all=Object.values(T.herd).filter(h=>h&&h.tag!=null);
+  $('hN').textContent=all.length?`(${all.length} head)`:'';
+  const cnt={};all.forEach(h=>{const o=h.owner||'No owner';cnt[o]=(cnt[o]||0)+1});
+  const os=Object.keys(cnt).sort();
+  $('hOwners').innerHTML=os.map(o=>`<span>${esc(o)} ${cnt[o]}</span>`).join('');
+  $('owners').innerHTML=os.filter(o=>o!=='No owner').map(o=>`<option value="${esc(o)}">`).join('');
+  const q=$('hSearch').value.trim().toUpperCase();
+  const f=all.filter(h=>!q||String(h.tag).toUpperCase().includes(q)||String(h.owner||'').toUpperCase().includes(q)||String(h.eid||'').includes(q))
+    .sort((a,b)=>String(a.tag).localeCompare(String(b.tag),undefined,{numeric:true}));
+  $('hList').innerHTML=f.slice(0,300).map(h=>`<li data-h="${esc(h.tag)}"><span>${esc(h.tag)} <small>${esc(h.owner||'')}${h.eid?' · EID '+esc(h.eid):''}</small></span><button type="button" data-hrm="${esc(h.tag)}" aria-label="Remove ${esc(h.tag)} from herd">×</button></li>`).join('')+(f.length>300?`<li class="empty" style="border:0;background:none">${f.length-300} more. Search to narrow it down.</li>`:'')||'<li class="empty" style="border:0;background:none">No cows yet. Add them above or import a file.</li>';
+}
+$('hSearch').addEventListener('input',renderHerd);
+$('hf').addEventListener('submit',e=>{
+  e.preventDefault();
+  const t=$('hTag').value.trim().toUpperCase().replace(/\s+/g,''),o=$('hOwn').value.trim(),ei=$('hEid').value.replace(/\s+/g,'');
+  if(!t){$('hTag').focus();return}
+  const old=herdOf(t)||{};
+  commit({['herd/'+enc(t)]:{tag:t,owner:o||old.owner||'',eid:ei||old.eid||''}});
+  $('iMsg').textContent=`Saved ${t}${o?' for '+o:''}.`;
+  $('hTag').value='';$('hEid').value='';$('hTag').focus();
+});
+$('hList').addEventListener('click',e=>{
+  const b=e.target.closest('button[data-hrm]');if(b){if(b.textContent!=='Remove?'){b.textContent='Remove?';setTimeout(()=>{b.textContent='×'},3000);return}commit({['herd/'+enc(b.dataset.hrm)]:null});return}
+  const li=e.target.closest('li[data-h]');if(li){const h=herdOf(li.dataset.h);if(h){$('hTag').value=h.tag;$('hOwn').value=h.owner||'';$('hEid').value=h.eid||'';$('hTag').scrollIntoView({block:'center'})}}
+});
+$('hXls').onclick=async()=>{
+  try{await need('x','https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js')}catch(e){$('iMsg').textContent='Couldn\'t load the Excel maker. Check your signal.';return}
+  const X=window.XLSX,wb=X.utils.book_new();
+  const rows=[['Tag','Owner','EID']].concat(Object.values(T.herd).sort((a,b)=>String(a.tag).localeCompare(String(b.tag),undefined,{numeric:true})).map(h=>[h.tag,h.owner||'',h.eid||'']));
+  const sh=X.utils.aoa_to_sheet(rows);sh['!cols']=[{wch:10},{wch:16},{wch:18}];X.utils.book_append_sheet(wb,sh,'Herd');
+  await saveFile('Herd list.xlsx',new Uint8Array(X.write(wb,{type:'array',bookType:'xlsx'})));
+};
+let imp=null;
+const cell=v=>v==null?'':String(v).trim();
+$('iFile').addEventListener('change',async()=>{
+  const f=$('iFile').files[0];if(!f)return;
+  $('iMsg').textContent='Reading file…';$('iMap').hidden=true;
+  try{await need('x','https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js')}catch(e){$('iMsg').textContent='Couldn\'t load the file reader. Check your signal and try again.';return}
+  let rows;
+  try{const wb=window.XLSX.read(await f.arrayBuffer(),{type:'array',raw:true});rows=window.XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1,raw:false,defval:''})}
+  catch(e){$('iMsg').textContent='Couldn\'t read that file. Try a CSV or Excel file.';return}
+  rows=rows.map(r=>r.map(cell)).filter(r=>r.some(c=>c));
+  if(!rows.length){$('iMsg').textContent='That file is empty.';return}
+  // header row: first row in the first 10 with a non-numeric cell matching a known name, else first row if it has letters
+  let hi=rows.slice(0,10).findIndex(r=>r.some(c=>/(^|\b)(eid|vid|tag|visual|owner|animal|id)\b/i.test(c)));
+  if(hi<0)hi=rows[0].some(c=>/[a-z]/i.test(c)&&!/^\d+$/.test(c))?0:-1;
+  const head=hi>=0?rows[hi]:rows[0].map((_,i)=>'Column '+(i+1));
+  const body=rows.slice(hi+1);
+  const pick=re=>head.findIndex(h=>re.test(h));
+  let ti=pick(/^(vid|visual|visual ?id|tag|tag ?(no|number|#)|cow|cow ?(no|#)|animal ?id|id|number|no\.?)$/i);if(ti<0)ti=pick(/vid|visual|tag/i);
+  let ei=pick(/eid|electronic|rfid/i),oi=pick(/owner/i);
+  if(ti<0&&ei<0)ti=0;
+  imp={head,body};
+  const opts=sel=>'<option value="-1">(none)</option>'+head.map((h,i)=>`<option value="${i}"${i===sel?' selected':''}>${esc(h||'Column '+(i+1))}</option>`).join('');
+  $('iTag').innerHTML=opts(ti);$('iEid').innerHTML=opts(ei);$('iOwn').innerHTML=opts(oi);
+  $('iTo').value=oi>=0?'herd':$('iTo').value;
+  $('iInfo').textContent=`${body.length} rows found in ${f.name}. Check the columns, pick where they go, then tap Import.`;
+  $('iMap').hidden=false;$('iMsg').textContent='';
+});
+$('iGo').onclick=()=>{
+  if(!imp)return;
+  const ti=+$('iTag').value,ei=+$('iEid').value,oi=+$('iOwn').value,to=$('iTo').value;
+  const u={},now=Date.now();let n=0,skip=0,dup=0;
+  const ids=new Set();
+  imp.body.forEach((r,i)=>{
+    let t=ti>=0?r[ti].toUpperCase().replace(/\s+/g,''):'';const e=ei>=0?r[ei].replace(/\s+/g,''):'';const o=oi>=0?r[oi]:'';
+    if(to==='herd'){
+      if(!t){skip++;return}
+      const old=herdOf(t)||{};u['herd/'+enc(t)]={tag:t,owner:o||old.owner||'',eid:e||old.eid||''};n++;
+    }else{
+      if(!t&&e)t=eidIx[e]||e;
+      if(!t){skip++;return}
+      const list=to==='cow'?S.cows:S.calves;
+      if(list.includes(t)||ids.has(t)){dup++;return}
+      ids.add(t);u[`pen/${KIND[to]}/${enc(t)}`]={n:t,t:now+i};n++;
+    }
+  });
+  if(!n){$('iMsg').textContent='Nothing to import. Check the Tag # or EID column.';return}
+  commit(u);
+  $('iMsg').textContent=`Imported ${n} ${to==='herd'?'into the herd list':to==='cow'?'cows into the pen':'calves into the pen'}.`+(dup?` ${dup} already in the pen were skipped.`:'')+(skip?` ${skip} rows had no tag and were skipped.`:'')+' Undo reverses it.';
+  $('iMap').hidden=true;$('iFile').value='';imp=null;
 };
 
 /* ---- farm sync ---- */
@@ -327,7 +463,7 @@ async function connect(){
   unsub.push(fb.D.onValue(fb.D.ref(fb.db,'.info/connected'),s=>{online=!!s.val();showConn()}));
   showConn();
 }
-function tree2paths(){const u={};for(const k in T.pen.cows)u['pen/cows/'+k]=T.pen.cows[k];for(const k in T.pen.calves)u['pen/calves/'+k]=T.pen.calves[k];for(const id in T.groups)u['groups/'+id]=T.groups[id];return u}
+function tree2paths(){const u={};for(const k in T.pen.cows)u['pen/cows/'+k]=T.pen.cows[k];for(const k in T.pen.calves)u['pen/calves/'+k]=T.pen.calves[k];for(const id in T.groups)u['groups/'+id]=T.groups[id];for(const k in T.herd)u['herd/'+k]=T.herd[k];return u}
 $('farmBtn').onclick=()=>{const p=$('farmP');p.hidden=!p.hidden;if(!p.hidden&&!farm)$('fcode').focus()};
 $('fjoin').onclick=()=>{
   const code=$('fcode').value.trim().toLowerCase();
@@ -342,7 +478,7 @@ $('fleave').onclick=()=>{
   b.textContent='Leave farm';unsub.forEach(f=>{try{f()}catch(e){}});unsub=[];remote=null;online=false;farm='';pending=[];hist=[];
   ls.set(FKEY,'');ls.set(PKEY,[]);farmMsg('Left the farm. This phone keeps a copy of what was there.');showConn();
 };
-derive();render();showConn();tag.focus();
+reindex();derive();render();showConn();tag.focus();
 if(!window.FIREBASE_CONFIG)$('farmBtn').hidden=true;else if(farm)connect();
 }
 </script>
