@@ -96,17 +96,20 @@ li.flash{animation:fl .9s 2}
 </section>
 <section id="rdrP" class="farm" hidden>
 <h2 class="ph">Connect a Bluetooth tag reader</h2>
-<p class="hint">TrueTest stick readers (XRS2, XRS2i, SRS2) connect like a Bluetooth keyboard. There's no connect button in the app: you pair the reader once in your phone's settings, then every scan types into the number box.</p>
+<p class="hint">Your TrueTest reader connects to the phone like a Bluetooth keyboard. You set it up once, then every tag you scan types into the number box for you.</p>
 <ol class="steps">
-<li><b>On the reader:</b> open the Bluetooth settings and set the connect mode to <b>HID</b>. It needs reader software 1.4.01 or newer.</li>
-<li><b>On your phone:</b> open Settings, then Bluetooth, and pair with the reader. It shows up by its name or serial number.</li>
-<li><b>In this app:</b> tap the big number box and scan a tag. The number fills in and gets added by itself.</li>
+<li><b>Set up the reader.</b> In the reader's Bluetooth settings, change the connect mode to <b>HID</b>. (The reader needs software version 1.4.01 or newer.)</li>
+<li><b>Pair it with your phone.</b> Open your phone's Settings, go to Bluetooth, and tap the reader's name to pair.</li>
+<li><b>Start scanning.</b> In this app, tap Cows or Calves, tap the number box, and scan a tag. The number is added for you.</li>
 </ol>
-<p class="hint">The phone's on-screen keyboard may hide while the reader is connected. That's normal. Pick Cows or Calves first, like when typing.</p>
-<p class="hint">Scans show the long EID number unless the tag is in your <b>Herd</b> list with its EID. Then you see the tag number and owner instead.</p>
-<p class="hint">When you're done, set the reader back to <b>Default</b> mode if you use it with a scale indicator.</p>
+<p class="hint">Good to know:</p>
+<ul class="steps">
+<li>While the reader is connected, your phone's keyboard may not pop up. That's normal.</li>
+<li>A scan gives the long EID number. If you add the EID to a cow in your <b>Herd</b> list, the app shows her tag number and owner instead.</li>
+<li>If you also use the reader with a scale, set its connect mode back to <b>Default</b> when you're done.</li>
+</ul>
 <h2 class="ph">Test a scan</h2>
-<input id="rTest" class="rtest" placeholder="Tap here, then scan a tag" autocomplete="off" aria-label="Test scan">
+<input id="rTest" class="rtest" placeholder="Tap here and scan a tag" autocomplete="off" aria-label="Test scan">
 <div id="rMsg" class="empty">Nothing scanned yet.</div>
 <p class="hint">More help: <a href="https://support.livestock.datamars.com/en/articles/9922780-scanning-eids-onto-your-windows-computer-apple-and-android-devices">Datamars guide to HID mode</a></p>
 </section>
